@@ -1,0 +1,27 @@
+--- rootfs.original/home/lava/klipper/klippy/extras/filament_protocol.py
++++ rootfs/home/lava/klipper/klippy/extras/filament_protocol.py
+@@ -37,6 +37,7 @@
+     'CARD_UID': 0,
+     'CARD_TYPE': '',
+     'CARD_EVENT_TIME': 0,
++    'OPENSPOOL_SPOOL_ID': 0,
+ }
+ 
+ # Filament main type
+--- rootfs.original/home/lava/klipper/klippy/extras/filament_detect.py
++++ rootfs/home/lava/klipper/klippy/extras/filament_detect.py
+@@ -203,6 +203,14 @@
+                 filament_info['CARD_TYPE'] = str(params.pop('CARD_TYPE'))
+ 
+             has_params = len(params) > 0
++            if 'OPENSPOOL_SPOOL_ID' in params:
++                spool_id = params.pop('OPENSPOOL_SPOOL_ID')
++                if (isinstance(spool_id, bool)
++                        or not isinstance(spool_id, int)
++                        or spool_id < 0):
++                    raise web_request.error("OPENSPOOL_SPOOL_ID must be a non-negative integer")
++                filament_info['OPENSPOOL_SPOOL_ID'] = spool_id
++
+             if 'VENDOR' in params:
+                 filament_info['VENDOR'] = str(params.pop('VENDOR'))
+             if 'MAIN_TYPE' in params:

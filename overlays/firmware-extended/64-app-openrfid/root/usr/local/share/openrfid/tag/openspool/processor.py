@@ -3,9 +3,21 @@ from reader.scan_result import ScanResult
 from tag.ndef_tag_processor import NdefRecord, NdefTagProcessor
 import json
 from . import constants as Constants
-import requests
 
 # Adapted from https://github.com/paxx12/SnapmakerU1-Extended-Firmware/blob/3c97d1d80309d817ad37f2daac8e436712cc7865/overlays/firmware-extended/13-rfid-support/root/home/lava/klipper/klippy/extras/filament_protocol_ndef.py
+
+
+class OpenspoolFilament(GenericFilament):
+    """Carry the embedded Spoolman ID through OpenRFID's webhook export."""
+
+    def __init__(self, spool_id=0, **kwargs):
+        super().__init__(**kwargs)
+        self.spool_id = spool_id
+
+    def to_dict(self):
+        data = super().to_dict()
+        data["spool_id"] = self.spool_id
+        return data
 
 
 class OpenspoolTagProcessor(NdefTagProcessor):
@@ -70,53 +82,16 @@ class OpenspoolTagProcessor(NdefTagProcessor):
             min_temp = int(data.get("min_temp", 0))
             max_temp = int(data.get("max_temp", 0))
 
-            self.logger.debug("Custom function running")
-
-            # Pull filament information from Spoolman
-            if brand.lower() == "spoolman":
-                try:
-                    spool_id = data.get("spool_id")
-                    if spool_id is None:
-                        raise ValueError("Missing spool_id")
-
-                    response = requests.get(
-                        f"http://dueroserver.tail5c1e21.ts.net:7912/api/v1/spool/{spool_id}",
-                        timeout=3,
-                    )
-                    response.raise_for_status()
-
-                    spool_data = response.json()
-
-                    filament = spool_data.get("filament")
-                    if not isinstance(filament, dict):
-                        raise ValueError("Missing filament object")
-
-                    vendor = filament.get("vendor", {})
-                    brand = vendor.get("name", "Generic")
-
-                    main_type = str(filament.get("material", main_type)).upper()
-
-                    subtype = filament.get("name", subtype)
-
-                    color_hex = self.__parse_color_hex(
-                        filament.get("color_hex", "FFFFFF")
-                    )
-
-                    try:
-                        diameter_mm = float(filament.get("diameter", diameter_mm))
-                    except (ValueError, TypeError):
-                        pass
-
-                    try:
-                        weight_grams = int(
-                            round(float(filament.get("weight", weight_grams)))
-                        )
-                    except (ValueError, TypeError):
-                        pass
-
-                except Exception as e:
-                    self.logger.error(f"Spoolman loading data failed: {str(e)}")
-                    return None
+            spool_id = 0
+            if "spool_id" in data:
+                spool_id = data["spool_id"]
+                if (isinstance(spool_id, bool)
+                        or not isinstance(spool_id, (int, str))
+                        or not str(spool_id).isascii()
+                        or not str(spool_id).isdigit()
+                        or int(spool_id) <= 0):
+                    raise ValueError("spool_id must be a positive integer")
+                spool_id = int(spool_id)
 
             alpha = max(0x00, min(0xFF, int(data.get("alpha", "FF"), 16)))
             color_argb = (alpha << 24) | color_hex
@@ -137,7 +112,8 @@ class OpenspoolTagProcessor(NdefTagProcessor):
                 drying_temp_c = 0.0
                 drying_time_hours = 0.0
 
-            return GenericFilament(
+            return OpenspoolFilament(
+                spool_id=spool_id,
                 source_processor=self.name,
                 unique_id=GenericFilament.generate_unique_id(
                     "OpenSpool",

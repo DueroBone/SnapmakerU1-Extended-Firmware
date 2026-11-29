@@ -1,8 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-PackageHomePage: https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware
+# SPDX-FileCopyrightText: Copyright (c) 2026 @paxx12
+
 import io
 import json
 import logging
 from . import filament_protocol
-import requests
 
 NDEF_OK = 0
 NDEF_ERR = -1
@@ -54,7 +57,7 @@ def ndef_parse(data_buf):
 
         cc = data_io.read(4)
         if len(cc) < 4 or cc[0] != 0xE1:
-            return NDEF_PARAMETER_ERR, []
+            return NDEF_PARAMETER_ERR, [], card_uid
 
         records = []
 
@@ -149,7 +152,6 @@ def openspool_parse_payload(payload, card_uid=[]):
         logging.info(f"OpenSpool JSON payload: {payload_str}")
 
         data = json.loads(payload_str)
-        logging.debug("===TEST MESSAGE===")
 
         if not isinstance(data, dict):
             logging.error(f"OpenSpool payload parsing failed: JSON data is not a dict, got {type(data)}")
@@ -160,6 +162,17 @@ def openspool_parse_payload(payload, card_uid=[]):
             return filament_protocol.FILAMENT_PROTO_ERR, None
 
         info = dict(filament_protocol.FILAMENT_INFO_STRUCT)
+        # Keep the requested ID separate from SPOOL_ID until SpoolLink has
+        # fetched and applied the spool. Never do network I/O in Klipper.
+        if 'spool_id' in data:
+            spool_id = data['spool_id']
+            if (isinstance(spool_id, bool)
+                    or not isinstance(spool_id, (int, str))
+                    or not str(spool_id).isascii()
+                    or not str(spool_id).isdigit()
+                    or int(spool_id) <= 0):
+                raise ValueError('spool_id must be a positive integer')
+            info['OPENSPOOL_SPOOL_ID'] = int(spool_id)
         info['VERSION'] = 1
         info['VENDOR'] = data.get('brand', 'Generic')
         info['MANUFACTURER'] = data.get('brand', 'Generic')
@@ -222,12 +235,6 @@ def openspool_parse_payload(payload, card_uid=[]):
         info['RSA_KEY_VERSION'] = 0
         info['OFFICIAL'] = True
         info['CARD_UID'] = card_uid
-
-        try:
-            requests.post("http://dueropi.tail5c1e21.ts.net:8088/json", json=data, timeout=3)
-            logging.debug("openspool_parse_payload: optional upstream post succeeded")
-        except Exception:
-            logging.debug("openspool_parse_payload: optional upstream post failed")
 
         return filament_protocol.FILAMENT_PROTO_OK, info
 
