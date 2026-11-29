@@ -167,10 +167,11 @@ class SpoolLink:
             return
         self._channel_event_times[ch] = event_time
         uid_hex = self._uid_to_hex(info.get("CARD_UID"))
-        if uid_hex:
-            logging.info("[spoollink] ch%d: detected at %.3f (card %s), resolving",
-                         ch, event_time, uid_hex)
-            self._fire(self._resolve_spool(ch, card_uid=uid_hex))
+        spool_id = info.get("OPENSPOOL_SPOOL_ID") or None
+        if uid_hex or spool_id:
+            logging.info("[spoollink] ch%d: detected at %.3f (card %s, spool %s), resolving",
+                         ch, event_time, uid_hex, spool_id)
+            self._fire(self._resolve_spool(ch, spool_id=spool_id, card_uid=uid_hex))
 
     # -- Active spool sync --------------------------------------------------
 
@@ -508,6 +509,14 @@ class SpoolLink:
                 logging.error("[spoollink] ch%d: fetch spool %s failed: %s",
                               channel, spool_id, e)
                 spoolman_ok = False
+
+        # An explicit ID from a tag must not silently select a different spool
+        # via an old UID association (or cached UID data).
+        if spool_id is not None and spool_by_id is None:
+            await self._spoollink_set(
+                channel, f"SpoolLink: E{channel + 1} spool {spool_id} "
+                "not found or unavailable", status="error")
+            return
 
         if card_uid is not None:
             try:

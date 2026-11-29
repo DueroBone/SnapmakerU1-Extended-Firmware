@@ -30,6 +30,12 @@ Patch set in `overlays/firmware-extended/13-rfid-support/patches`:
     stamped in `_filament_info_update` and directly in `_handle_filament_detect_set` on every
     write to a channel's record.
 
+- `10-openspool-spool-id.patch`
+  - Adds `OPENSPOOL_SPOOL_ID` (default `0`) to scan records and the set endpoint.
+    OpenSpool tags can request an existing Spoolman spool without rewriting
+    their payload or pre-registering their UID. SpoolLink resolves the request
+    before applying the resolved `SPOOL_ID`.
+
 ## API Contract
 
 See [docs/design/filament_detect.md](../../../docs/design/filament_detect.md) for the full field

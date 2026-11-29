@@ -33,6 +33,7 @@ Writable fields:
 | `BED_TEMP` | `int` | Integer | |
 | `CARD_UID` | `list[int]` | Array of byte ints | Indicates a tag is physically present; independent of filament data |
 | `CARD_TYPE` | `string` | `NTAG`, `M1` | Tag hardware type; independent of filament data |
+| `OPENSPOOL_SPOOL_ID` | `int` | Non-negative integer, default `0` | Pending embedded OpenSpool ID; SpoolLink fetches it before applying the resolved spool |
 | `SKU` | `int` | Integer | |
 
 Read-only fields (returned by query, not accepted by `set`):
